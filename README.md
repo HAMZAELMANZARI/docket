@@ -1,6 +1,14 @@
+<p align="center">
+  <img src="./public/logo.svg" alt="Docket logo" width="120" height="120" />
+</p>
+
 # Docket
 
 Task workspace built with React, TypeScript, Vite, and Firebase. Supports local and cloud-backed task management, team collaboration, chat, analytics, reminders, and admin controls.
+
+## License
+
+[MIT](./LICENSE)
 
 ## Features
 
