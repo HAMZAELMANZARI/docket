@@ -1,0 +1,370 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Reusable Security Primitives ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'manzarihamza760@gmail.com';
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'manzarihamza760@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isActiveUser() {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isTaskCollaborator(data) {
+      return isActiveUser()
+        && ('collaboratorEmails' in data)
+        && (data.collaboratorEmails is list)
+        && (request.auth.token.email in data.collaboratorEmails);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'status', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.role in ['admin', 'member']
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminRole(data) {
+      return data.keys().hasAll(['uid', 'email', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTaskItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'ownerEmail', 'title', 'notes', 'completed', 'priority', 'category', 'dueDate', 'repeat', 'recurrenceSpawned', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'ownerEmail', 'title', 'notes', 'completed', 'completedAt', 'archived', 'archivedAt', 'priority', 'category', 'dueDate', 'reminderAt', 'repeat', 'recurrenceSpawned', 'sortOrder', 'assigneeId', 'assigneeName', 'assigneeEmail', 'responsibility', 'collaboratorEmails', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 254
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 160
+        && data.notes is string && data.notes.size() <= 1000
+        && data.completed is bool
+        && (!('completedAt' in data) || (data.completedAt is string && data.completedAt.size() <= 32))
+        && (!('archived' in data) || data.archived is bool)
+        && (!('archivedAt' in data) || (data.archivedAt is string && data.archivedAt.size() <= 32))
+        && data.priority in ['low', 'medium', 'high']
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 32
+        && data.dueDate is string && data.dueDate.size() <= 10 && data.dueDate.matches('^$|^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('reminderAt' in data) || (data.reminderAt is string && data.reminderAt.size() <= 16 && data.reminderAt.matches('^$|^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$')))
+        && data.repeat in ['none', 'daily', 'weekly', 'monthly']
+        && data.recurrenceSpawned is bool
+        && (data.sortOrder is int || data.sortOrder is float)
+        && (!('assigneeId' in data) || (data.assigneeId is string && data.assigneeId.size() <= 128 && (data.assigneeId == '' || isValidId(data.assigneeId))))
+        && (!('assigneeName' in data) || (data.assigneeName is string && data.assigneeName.size() <= 100))
+        && (!('assigneeEmail' in data) || (data.assigneeEmail is string && data.assigneeEmail.size() <= 254))
+        && (!('responsibility' in data) || (data.responsibility is string && data.responsibility.size() <= 80))
+        && (!('collaboratorEmails' in data) || (data.collaboratorEmails is list && data.collaboratorEmails.size() <= 10 && (data.collaboratorEmails.size() == 0 || data.collaboratorEmails[0] is string)))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCategoryItem(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'sortOrder', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'sortOrder', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 32
+        && (data.sortOrder is int || data.sortOrder is float)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMember(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'email', 'role', 'responsibility', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'name', 'email', 'role', 'responsibility', 'createdAt', 'updatedAt'])
+        && isValidId(data.id)
+        && isValidId(data.ownerId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254 && data.email.matches('^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$')
+        && data.role in ['Lead', 'Contributor', 'Reviewer']
+        && data.responsibility is string && data.responsibility.size() >= 1 && data.responsibility.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminAuditLog(data) {
+      return data.keys().hasAll(['id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['id', 'actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.actorUid)
+        && data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 254
+        && data.action in ['grant_admin', 'revoke_admin', 'suspend_user', 'activate_user', 'admin_update_task', 'admin_delete_task', 'admin_delete_category']
+        && data.targetType in ['user', 'task', 'category']
+        && isValidId(data.targetId)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 240
+        && data.createdAt is timestamp;
+    }
+
+    function isValidTeamMessage(data) {
+      return data.keys().hasAll(['id', 'workspaceOwnerId', 'senderId', 'senderName', 'senderEmail', 'channelType', 'taskId', 'taskTitle', 'body', 'participantEmails', 'createdAt'])
+        && data.keys().hasOnly(['id', 'workspaceOwnerId', 'senderId', 'senderName', 'senderEmail', 'channelType', 'taskId', 'taskTitle', 'body', 'participantEmails', 'createdAt'])
+        && isValidId(data.id)
+        && isValidId(data.workspaceOwnerId)
+        && isValidId(data.senderId)
+        && data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100
+        && data.senderEmail is string && data.senderEmail.size() >= 3 && data.senderEmail.size() <= 254
+        && data.channelType in ['all', 'task']
+        && (
+          (data.channelType == 'all' && data.taskId == '' && data.taskTitle == '' && data.participantEmails.size() == 0) ||
+          (data.channelType == 'task' && isValidId(data.taskId) && data.taskTitle is string && data.taskTitle.size() >= 1 && data.taskTitle.size() <= 160)
+        )
+        && data.body is string && data.body.size() >= 1 && data.body.size() <= 1000
+        && data.participantEmails is list && data.participantEmails.size() <= 10 && (data.participantEmails.size() == 0 || data.participantEmails[0] is string)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // User Profiles (PII isolated to owner or verified admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerified() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isOwner(userId)
+            && incoming().email == request.auth.token.email
+            && incoming().status == 'active'
+            && (incoming().role == 'member' || isBootstrappedAdmin()))
+          || isAdmin()
+        );
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && !(userId == request.auth.uid && incoming().status == 'suspended')
+            && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'status', 'displayName', 'photoURL', 'updatedAt']))
+          || (isOwner(userId)
+            && existing().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Elevated Admin Role Lookup
+    match /admins/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminRole(incoming())
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId) && userId != request.auth.uid;
+    }
+
+    // Tasks Collection (Owner, Collaborator, and Admin Tiered Access)
+    match /tasks/{taskId} {
+      allow get: if isValidId(taskId) && isVerified() && (
+        existing().ownerId == request.auth.uid ||
+        isTaskCollaborator(existing()) ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid ||
+        (('collaboratorEmails' in resource.data) && (resource.data.collaboratorEmails is list) && (request.auth.token.email in resource.data.collaboratorEmails)) ||
+        isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(taskId)
+        && isValidTaskItem(incoming())
+        && incoming().id == taskId
+        && incoming().ownerId == request.auth.uid
+        && incoming().ownerEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveUser();
+      allow update: if isVerified()
+        && isValidId(taskId)
+        && isValidTaskItem(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().ownerEmail == existing().ownerEmail
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'completed', 'completedAt', 'archived', 'archivedAt', 'priority', 'category', 'dueDate', 'reminderAt', 'repeat', 'recurrenceSpawned', 'sortOrder', 'assigneeId', 'assigneeName', 'assigneeEmail', 'responsibility', 'collaboratorEmails', 'updatedAt']))
+          || (isActiveUser() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'notes', 'completed', 'completedAt', 'archived', 'archivedAt', 'priority', 'category', 'dueDate', 'reminderAt', 'repeat', 'recurrenceSpawned', 'sortOrder', 'assigneeId', 'assigneeName', 'assigneeEmail', 'responsibility', 'collaboratorEmails', 'updatedAt']))
+          || (isTaskCollaborator(existing()) && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'completedAt', 'recurrenceSpawned', 'updatedAt']))
+        );
+      allow delete: if isValidId(taskId) && isVerified() && (
+        isAdmin() || (isActiveUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    // Categories Collection
+    match /categories/{categoryId} {
+      allow get: if isValidId(categoryId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(categoryId)
+        && isValidCategoryItem(incoming())
+        && incoming().id == categoryId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveUser();
+      allow update: if isVerified()
+        && isValidId(categoryId)
+        && isValidCategoryItem(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedAt']))
+          || (isActiveUser() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'sortOrder', 'updatedAt']))
+        );
+      allow delete: if isValidId(categoryId) && isVerified() && (
+        isAdmin() || (isActiveUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    // Team Members & Responsibilities Collection
+    match /teamMembers/{memberId} {
+      allow get: if isValidId(memberId) && isVerified() && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified()
+        && isValidId(memberId)
+        && isValidTeamMember(incoming())
+        && incoming().id == memberId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isActiveUser();
+      allow update: if isVerified()
+        && isValidId(memberId)
+        && isValidTeamMember(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'responsibility', 'updatedAt']))
+          || (isActiveUser() && existing().ownerId == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'email', 'role', 'responsibility', 'updatedAt']))
+        );
+      allow delete: if isValidId(memberId) && isVerified() && (
+        isAdmin() || (isActiveUser() && existing().ownerId == request.auth.uid)
+      );
+    }
+
+    // Team Chat Messages (All-Team & Task-Scoped Threads)
+    match /teamMessages/{messageId} {
+      allow get: if isValidId(messageId) && isVerified() && (
+        existing().workspaceOwnerId == request.auth.uid ||
+        existing().senderId == request.auth.uid ||
+        (isActiveUser() && existing().channelType == 'task' && (request.auth.token.email in existing().participantEmails)) ||
+        isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.workspaceOwnerId == request.auth.uid ||
+        resource.data.senderId == request.auth.uid ||
+        (('participantEmails' in resource.data) && (resource.data.participantEmails is list) && (request.auth.token.email in resource.data.participantEmails)) ||
+        isAdmin()
+      );
+      allow create: if isVerified()
+        && isValidId(messageId)
+        && isValidTeamMessage(incoming())
+        && incoming().id == messageId
+        && incoming().senderId == request.auth.uid
+        && incoming().senderEmail == request.auth.token.email
+        && incoming().createdAt == request.time
+        && isActiveUser()
+        && (
+          (incoming().channelType == 'all' && (incoming().workspaceOwnerId == request.auth.uid || isAdmin())) ||
+          (incoming().channelType == 'task'
+            && exists(/databases/$(database)/documents/tasks/$(incoming().taskId))
+            && get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.ownerId == incoming().workspaceOwnerId
+            && (
+              get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.ownerId == request.auth.uid ||
+              (('collaboratorEmails' in get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data) &&
+                (get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.collaboratorEmails is list) &&
+                (request.auth.token.email in get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.collaboratorEmails)) ||
+              isAdmin()
+            )
+            && (
+              (!('collaboratorEmails' in get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data) && incoming().participantEmails.size() == 0) ||
+              (('collaboratorEmails' in get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data) && incoming().participantEmails == get(/databases/$(database)/documents/tasks/$(incoming().taskId)).data.collaboratorEmails)
+            )
+          )
+        );
+      allow update: if false;
+      allow delete: if isValidId(messageId) && isVerified() && (
+        isAdmin() || (isActiveUser() && existing().senderId == request.auth.uid)
+      );
+    }
+
+    // Immutable Admin Audit Logs
+    match /adminLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidAdminAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail == request.auth.token.email
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

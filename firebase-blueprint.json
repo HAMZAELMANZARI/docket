@@ -1,0 +1,541 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and workspace role metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Verified user email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional profile avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member"],
+          "description": "Workspace access role."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "suspended"],
+          "description": "Account operational status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the profile was last updated."
+        }
+      },
+      "required": [
+        "uid",
+        "email",
+        "displayName",
+        "photoURL",
+        "role",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AdminRole": {
+      "title": "AdminRole",
+      "description": "Authoritative admin role grant marker indexed by UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the granted administrator."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Email of the granted administrator."
+        },
+        "grantedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the admin who granted the role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["uid", "email", "grantedBy", "createdAt"]
+    },
+    "TaskItem": {
+      "title": "TaskItem",
+      "description": "A user-owned task persisted in Cloud Firestore.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Task identifier matching the document ID."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the user who owns this task."
+        },
+        "ownerEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Owner email snapshot for admin workspace inspection."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160,
+          "description": "Task title."
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Optional supporting notes."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Completion flag."
+        },
+        "completedAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional ISO timestamp when task was marked completed."
+        },
+        "archived": {
+          "type": "boolean",
+          "description": "Whether the completed task has been moved to long-term Archive storage."
+        },
+        "archivedAt": {
+          "type": "string",
+          "maxLength": 32,
+          "description": "Optional ISO timestamp when task was archived."
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["low", "medium", "high"],
+          "description": "Task priority level."
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Task category name."
+        },
+        "dueDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "Optional YYYY-MM-DD due date or empty string."
+        },
+        "reminderAt": {
+          "type": "string",
+          "maxLength": 16,
+          "pattern": "^$|^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}$",
+          "description": "Optional YYYY-MM-DDTHH:mm local reminder date and time or empty string."
+        },
+        "repeat": {
+          "type": "string",
+          "enum": ["none", "daily", "weekly", "monthly"],
+          "description": "Recurrence frequency."
+        },
+        "recurrenceSpawned": {
+          "type": "boolean",
+          "description": "Whether the next occurrence has already been generated."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Manual sort position index."
+        },
+        "assigneeId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Optional assigned team member ID."
+        },
+        "assigneeName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional assigned team member display name."
+        },
+        "assigneeEmail": {
+          "type": "string",
+          "maxLength": 254,
+          "description": "Optional assigned team member email."
+        },
+        "responsibility": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Optional responsibility role or ownership scope for the task."
+        },
+        "collaboratorEmails": {
+          "type": "array",
+          "description": "Up to 10 verified collaborator emails granted shared task access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-modified timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "ownerEmail",
+        "title",
+        "notes",
+        "completed",
+        "priority",
+        "category",
+        "dueDate",
+        "repeat",
+        "recurrenceSpawned",
+        "sortOrder",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CategoryItem": {
+      "title": "CategoryItem",
+      "description": "A user-defined or default task category.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Category document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the category owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "description": "Display name of the category."
+        },
+        "sortOrder": {
+          "type": "number",
+          "description": "Display order index."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "ownerId", "name", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Immutable administrative action log entry.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Log entry identifier."
+        },
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the administrator performing the action."
+        },
+        "actorEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Email of the administrator performing the action."
+        },
+        "action": {
+          "type": "string",
+          "enum": [
+            "grant_admin",
+            "revoke_admin",
+            "suspend_user",
+            "activate_user",
+            "admin_update_task",
+            "admin_delete_task",
+            "admin_delete_category"
+          ],
+          "description": "Action type performed."
+        },
+        "targetType": {
+          "type": "string",
+          "enum": ["user", "task", "category"],
+          "description": "Entity type affected."
+        },
+        "targetId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "ID of the affected entity."
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240,
+          "description": "Human-readable description of the administrative action."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "actorUid",
+        "actorEmail",
+        "action",
+        "targetType",
+        "targetId",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "TeamMember": {
+      "title": "TeamMember",
+      "description": "A collaborator profile and responsibility assignment managed by a workspace owner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Team member document identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the workspace owner."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Team member full name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "pattern": "^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$",
+          "description": "Collaborator email address."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["Lead", "Contributor", "Reviewer"],
+          "description": "Team collaboration role."
+        },
+        "responsibility": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Primary area of responsibility."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "name",
+        "email",
+        "role",
+        "responsibility",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMessage": {
+      "title": "TeamMessage",
+      "description": "A workspace-wide or task-scoped team chat message.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Message document identifier."
+        },
+        "workspaceOwnerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the workspace or task owner."
+        },
+        "senderId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the message author."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name of the message author."
+        },
+        "senderEmail": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified email of the message author."
+        },
+        "channelType": {
+          "type": "string",
+          "enum": ["all", "task"],
+          "description": "Channel scope: workspace-wide team channel or task-specific thread."
+        },
+        "taskId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^$|^[a-zA-Z0-9_\\-]+$",
+          "description": "Target task ID when channelType is task, or empty string for all-team chat."
+        },
+        "taskTitle": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Snapshot of the task title for task-scoped messages."
+        },
+        "body": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Chat message text content."
+        },
+        "participantEmails": {
+          "type": "array",
+          "description": "Up to 10 collaborator emails synced from the parent task."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "workspaceOwnerId",
+        "senderId",
+        "senderName",
+        "senderEmail",
+        "channelType",
+        "taskId",
+        "taskTitle",
+        "body",
+        "participantEmails",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Stores verified user profiles, RBAC roles, and account statuses."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminRole" },
+      "description": "Lookup table of elevated administrator UIDs."
+    },
+    "/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/TaskItem" },
+      "description": "Stores task items scoped by ownerId and collaboratorEmails with admin oversight."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/CategoryItem" },
+      "description": "Stores user-created and default task categories."
+    },
+    "/teamMembers/{memberId}": {
+      "schema": { "$ref": "#/entities/TeamMember" },
+      "description": "Stores owner-managed team members and responsibility areas."
+    },
+    "/teamMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/TeamMessage" },
+      "description": "Stores all-team and task-scoped team chat messages."
+    },
+    "/adminLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AdminAuditLog" },
+      "description": "Append-only audit log of administrative actions."
+    }
+  }
+}

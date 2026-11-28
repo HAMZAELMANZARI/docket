@@ -1,0 +1,6 @@
+{
+  "name": "Docket",
+  "description": "A clean task list workspace with full create, edit, filter, and delete functionality.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
