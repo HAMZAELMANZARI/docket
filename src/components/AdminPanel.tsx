@@ -118,11 +118,7 @@ export function AdminPanel({
               Sign in with your verified Google account to persist tasks in Cloud Firestore and manage workspace users, roles, and audit logs.
             </p>
           </div>
-          <div className="rounded-md border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 px-4 py-3 text-left text-xs text-slate-600 dark:text-slate-300 space-y-1">
-            <p className="font-medium text-slate-800 dark:text-slate-100">Provisioned Cloud Firestore</p>
-            <p className="font-mono truncate">Project: {FIREBASE_PROJECT_META.projectId}</p>
-            <p className="font-mono truncate">Database: {FIREBASE_PROJECT_META.firestoreDatabaseId}</p>
-          </div>
+          
           <button
             type="button"
             data-testid="admin-google-signin"
