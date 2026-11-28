@@ -52,7 +52,7 @@ cp .env.example .env.local
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini API key. In AI Studio, injected at runtime from Secrets. |
 | `APP_URL` | Hosted app URL for self-referential links/callbacks. |
-| `FIREBASE_CONFIG` | Firebase web config as JSON. Required when `firebase-applet-config.json` is absent. |
+| `FIREBASE_CONFIG` | Firebase web config as JSON. Required when `firebase-applet-config.json` is absent (including Vercel builds). |
 
 Firebase config is read from the untracked `firebase-applet-config.json` when present; otherwise from `FIREBASE_CONFIG`. Set `FIREBASE_CONFIG` in CI/Vercel where the local file is unavailable.
 
@@ -63,6 +63,13 @@ pnpm dev
 ```
 
 Dev server: `http://localhost:3000` (Vite `--host=0.0.0.0 --port=3000`).
+
+## Deploy to Vercel
+
+1. Import the repository in Vercel. `vercel.json` supplies the Vite framework preset, `pnpm install --frozen-lockfile`, `pnpm build`, the `dist/` output directory, and an SPA fallback rewrite.
+2. In **Project Settings → Environment Variables**, add `FIREBASE_CONFIG` as the single-line JSON object shown in `.env.example`. `firebase-applet-config.json` is gitignored, so Vercel builds only see the env var; without it the app throws at startup. The build embeds this web config into the client bundle, which is expected (Firebase web configs are public; access is controlled by `firestore.rules`).
+3. Add the deployed Vercel domain to **Firebase Console → Authentication → Settings → Authorized domains**, and deploy `firestore.rules` to the same Firebase project.
+4. `GEMINI_API_KEY` and `APP_URL` are AI Studio runtime secrets and are not used by this client app; they do not need to be set in Vercel.
 
 ## Scripts
 

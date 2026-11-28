@@ -33,9 +33,16 @@ function loadFirebaseConfig(): typeof emptyFirebaseConfig {
 }
 
 export default defineConfig(() => {
+  const firebaseConfig = loadFirebaseConfig();
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId) {
+    console.warn(
+      'Firebase config is missing. Set FIREBASE_CONFIG (e.g. in Vercel) or add firebase-applet-config.json before building; the app will fail at startup without it.',
+    );
+  }
+
   return {
     define: {
-      __FIREBASE_CONFIG__: JSON.stringify(loadFirebaseConfig()),
+      __FIREBASE_CONFIG__: JSON.stringify(firebaseConfig),
     },
     plugins: [
       react(),

@@ -66,7 +66,8 @@ pnpm build
 
 ## Build/Config Notes
 
-- Vite config: `vite.config.ts`. Includes Tailwind, React plugin, and build hook copying `src/assets` into `dist/src/assets` for root-relative asset URLs.
+- Vite config: `vite.config.ts`. Includes Tailwind, React plugin, and build hook copying `src/assets` into `dist/src/assets` for root-relative asset URLs. Warns at build time when Firebase config is missing.
+- Vercel: `vercel.json` pins the Vite framework, pnpm frozen-lockfile install, `pnpm build`, `dist/` output, and SPA fallback. `FIREBASE_CONFIG` must be set as a Vercel environment variable; the local config file is untracked.
 - TypeScript: `tsconfig.json`.
 - Lint script currently runs type checking (`tsc --noEmit`).
 - Tests currently target utility tests: `src/utils/*.test.ts`.
