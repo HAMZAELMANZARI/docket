@@ -74,5 +74,5 @@ pnpm build
 ## Operational Notes
 
 - A stale Vite dev process may hold port 3001/3000 lock; check running process before starting another dev server.
-- Firebase behavior depends on valid `firebase-applet-config.json` and environment/rule configuration.
+- Firebase behavior depends on a valid config from untracked `firebase-applet-config.json` or `FIREBASE_CONFIG`, plus environment/rule configuration.
 - Do not commit secrets; use `.env.local`/secret managers.

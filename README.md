@@ -52,8 +52,9 @@ cp .env.example .env.local
 | --- | --- |
 | `GEMINI_API_KEY` | Gemini API key. In AI Studio, injected at runtime from Secrets. |
 | `APP_URL` | Hosted app URL for self-referential links/callbacks. |
+| `FIREBASE_CONFIG` | Firebase web config as JSON. Required when `firebase-applet-config.json` is absent. |
 
-Firebase config is loaded from `firebase-applet-config.json`.
+Firebase config is read from the untracked `firebase-applet-config.json` when present; otherwise from `FIREBASE_CONFIG`. Set `FIREBASE_CONFIG` in CI/Vercel where the local file is unavailable.
 
 ### Run
 
@@ -79,7 +80,7 @@ Dev server: `http://localhost:3000` (Vite `--host=0.0.0.0 --port=3000`).
 ```text
 .
 ├── index.html
-├── firebase-applet-config.json
+├── firebase-applet-config.json  # untracked, local only
 ├── firestore.rules
 ├── security_spec.md
 ├── src/

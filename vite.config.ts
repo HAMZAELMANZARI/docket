@@ -7,8 +7,36 @@ import {defineConfig} from 'vite';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const emptyFirebaseConfig = {
+  projectId: '',
+  appId: '',
+  apiKey: '',
+  authDomain: '',
+  firestoreDatabaseId: '',
+  storageBucket: '',
+  messagingSenderId: '',
+  measurementId: '',
+  oAuthClientId: '',
+  recaptchaSiteKey: '',
+};
+
+function loadFirebaseConfig(): typeof emptyFirebaseConfig {
+  const localConfigPath = path.resolve(__dirname, 'firebase-applet-config.json');
+  if (fs.existsSync(localConfigPath)) {
+    return JSON.parse(fs.readFileSync(localConfigPath, 'utf8')) as typeof emptyFirebaseConfig;
+  }
+  const envConfig = process.env.FIREBASE_CONFIG;
+  if (envConfig) {
+    return JSON.parse(envConfig) as typeof emptyFirebaseConfig;
+  }
+  return emptyFirebaseConfig;
+}
+
 export default defineConfig(() => {
   return {
+    define: {
+      __FIREBASE_CONFIG__: JSON.stringify(loadFirebaseConfig()),
+    },
     plugins: [
       react(),
       tailwindcss(),
