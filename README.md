@@ -50,7 +50,6 @@ cp .env.example .env.local
 
 | Variable | Purpose |
 | --- | --- |
-| `GEMINI_API_KEY` | Gemini API key. In AI Studio, injected at runtime from Secrets. |
 | `APP_URL` | Hosted app URL for self-referential links/callbacks. |
 | `FIREBASE_CONFIG` | Firebase web config as JSON. Required when `firebase-applet-config.json` is absent (including Vercel builds). |
 
